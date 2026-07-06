@@ -11,13 +11,13 @@ export const SettingsPage = () => {
     void refresh()
   }, [refresh])
 
-  useEffect(() => {
-    setTimezone(settings.defaultTimezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
-  }, [settings.defaultTimezone])
-
   const saveSettings = async (event: React.FormEvent) => {
     event.preventDefault()
-    await settingsService.set('defaultTimezone', timezone)
+    const value =
+      timezone.trim() ||
+      settings.defaultTimezone ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone
+    await settingsService.set('defaultTimezone', value)
     await refresh()
   }
 
@@ -52,7 +52,13 @@ export const SettingsPage = () => {
           <form className="form" onSubmit={(event) => void saveSettings(event)}>
             <div className="form-row">
               <label htmlFor="timezone">Default Timezone</label>
-              <input id="timezone" value={timezone} onChange={(event) => setTimezone(event.target.value)} />
+              <input
+                id="timezone"
+                value={
+                  timezone || settings.defaultTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone
+                }
+                onChange={(event) => setTimezone(event.target.value)}
+              />
             </div>
             <button type="submit">Save</button>
           </form>

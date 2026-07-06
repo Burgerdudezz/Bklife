@@ -16,14 +16,8 @@ export const BudgetPage = () => {
     void refresh()
   }, [refresh])
 
-  useEffect(() => {
-    if (!categories.length) {
-      return
-    }
-
-    setCategoryId((value) => value ?? categories[0].id)
-    setGoalCategoryId((value) => value ?? categories[0].id)
-  }, [categories])
+  const selectedCategoryId = categoryId ?? categories[0]?.id ?? null
+  const selectedGoalCategoryId = goalCategoryId ?? categories[0]?.id ?? null
 
   const total = useMemo(
     () =>
@@ -39,12 +33,12 @@ export const BudgetPage = () => {
 
   const submitTransaction = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!categoryId || !amount) {
+    if (!selectedCategoryId || !amount) {
       return
     }
 
     await budgetService.createTransaction({
-      categoryId,
+      categoryId: selectedCategoryId,
       kind,
       amountDollars: Number(amount),
       note
@@ -57,11 +51,11 @@ export const BudgetPage = () => {
 
   const submitGoal = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!goalCategoryId || !goalAmount) {
+    if (!selectedGoalCategoryId || !goalAmount) {
       return
     }
 
-    await budgetService.setGoal(goalCategoryId, Number(goalAmount))
+    await budgetService.setGoal(selectedGoalCategoryId, Number(goalAmount))
     setGoalAmount('')
   }
 
@@ -94,7 +88,7 @@ export const BudgetPage = () => {
               <label htmlFor="budget-category">Category</label>
               <select
                 id="budget-category"
-                value={categoryId ?? ''}
+                value={selectedCategoryId ?? ''}
                 onChange={(event) => setCategoryId(Number(event.target.value))}
               >
                 {categories.map((category) => (
@@ -129,7 +123,7 @@ export const BudgetPage = () => {
               <label htmlFor="goal-category">Category</label>
               <select
                 id="goal-category"
-                value={goalCategoryId ?? ''}
+                value={selectedGoalCategoryId ?? ''}
                 onChange={(event) => setGoalCategoryId(Number(event.target.value))}
               >
                 {categories.map((category) => (
