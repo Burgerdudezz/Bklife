@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "package": "npm run build && electron-builder"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
@@ -49,10 +50,38 @@
     "typescript-eslint": "^8.62.1",
     "vite": "^8.1.1",
     "vitest": "^4.1.10",
-    "wait-on": "^9.0.10"
+    "wait-on": "^9.0.10",
+    "electron-builder": "^26.0.12"
   },
   "allowScripts": {
     "better-sqlite3@12.11.1": true,
     "esbuild@0.27.7": true
+  },
+  "build": {
+    "appId": "com.bklife.app",
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "electron/db/**",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
   }
 }
