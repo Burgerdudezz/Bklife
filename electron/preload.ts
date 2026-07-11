@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { channel } from './ipc/contracts'
+import { channel } from './ipc/channels'
 
 const api = {
   calendar: {

@@ -1,0 +1,23 @@
+export const channel = {
+  calendarList: 'calendar:list',
+  calendarCreate: 'calendar:create',
+  calendarUpdate: 'calendar:update',
+  calendarDelete: 'calendar:delete',
+  budgetSummary: 'budget:summary',
+  budgetListTransactions: 'budget:list-transactions',
+  budgetCreateTransaction: 'budget:create-transaction',
+  budgetDeleteTransaction: 'budget:delete-transaction',
+  budgetListCategories: 'budget:list-categories',
+  budgetSetGoal: 'budget:set-goal',
+  caloriesSummary: 'calories:summary',
+  caloriesListEntries: 'calories:list-entries',
+  caloriesCreateEntry: 'calories:create-entry',
+  caloriesDeleteEntry: 'calories:delete-entry',
+  caloriesSetGoal: 'calories:set-goal',
+  settingsGet: 'settings:get',
+  settingsSet: 'settings:set',
+  googleConnect: 'google:connect',
+  googleDisconnect: 'google:disconnect',
+  googleSync: 'google:sync',
+  dashboardSummary: 'dashboard:summary'
+} as const

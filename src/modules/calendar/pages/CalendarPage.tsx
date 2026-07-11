@@ -1,22 +1,65 @@
 import { useEffect, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
 import { calendarService } from '../services/calendarService'
+import { parseBkScheduleText } from '../services/bkScheduleParser'
 import { useCalendarStore } from '../store/calendarStore'
+import type { CalendarEvent } from '../../../shared/types/models'
 import './CalendarPage.css'
 
 const defaultStart = dayjs().minute(0).second(0).add(1, 'hour').format('YYYY-MM-DDTHH:mm')
 const defaultEnd = dayjs(defaultStart).add(1, 'hour').format('YYYY-MM-DDTHH:mm')
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
 const eventColors = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#dc2626']
+const timelineHours = Array.from({ length: 18 }, (_, index) => index + 7)
+const timelineStartHour = timelineHours[0]
+const timelineEndHour = 24
+const hourHeight = 72
+
+type CalendarInputMode = 'manual' | 'bk'
+
+const getDescriptionValue = (description: string | null, label: string) => {
+  return description?.match(new RegExp(`^${label}:\\s*(.+)$`, 'm'))?.[1]?.trim() ?? null
+}
+
+const getEventDisplayDetails = (event: CalendarEvent) => {
+  const course = getDescriptionValue(event.description, 'Course')
+
+  return {
+    title: course ?? event.title,
+    classGroup: getDescriptionValue(event.description, 'Class group'),
+    credits: getDescriptionValue(event.description, 'Credits'),
+    tuitionCredits: getDescriptionValue(event.description, 'Tuition credits'),
+    period: getDescriptionValue(event.description, 'Period'),
+    campus: getDescriptionValue(event.description, 'Campus'),
+    studyWeeks: getDescriptionValue(event.description, 'Study weeks')
+  }
+}
+
+const getTimelinePosition = (event: CalendarEvent) => {
+  const start = dayjs(event.startAt)
+  const end = dayjs(event.endAt)
+  const startMinutes = Math.max(0, (start.hour() - timelineStartHour) * 60 + start.minute())
+  const durationMinutes = Math.max(30, end.diff(start, 'minute'))
+
+  return {
+    top: (startMinutes / 60) * hourHeight,
+    height: (durationMinutes / 60) * hourHeight
+  }
+}
 
 export const CalendarPage = () => {
   const { events, loading, error, refresh } = useCalendarStore()
+  const [inputMode, setInputMode] = useState<CalendarInputMode>('manual')
   const [title, setTitle] = useState('')
   const [startAt, setStartAt] = useState(defaultStart)
   const [endAt, setEndAt] = useState(defaultEnd)
   const [search, setSearch] = useState('')
   const [visibleMonth, setVisibleMonth] = useState(dayjs().startOf('month'))
+  const [bkScheduleText, setBkScheduleText] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [importStatus, setImportStatus] = useState<string | null>(null)
+  const [selectedDay, setSelectedDay] = useState(dayjs().format('YYYY-MM-DD'))
+  const [expandedEventId, setExpandedEventId] = useState<number | null>(null)
 
   useEffect(() => {
     void refresh()
@@ -36,10 +79,14 @@ export const CalendarPage = () => {
     [filtered]
   )
 
-  const nextSevenDays = useMemo(() => filtered.filter((event) => {
-    const date = dayjs(event.startAt)
-    return date.isAfter(dayjs().startOf('day')) && date.isBefore(dayjs().add(7, 'day').endOf('day'))
-  }), [filtered])
+  const nextSevenDays = useMemo(
+    () =>
+      filtered.filter((event) => {
+        const date = dayjs(event.startAt)
+        return date.isAfter(dayjs().startOf('day')) && date.isBefore(dayjs().add(7, 'day').endOf('day'))
+      }),
+    [filtered]
+  )
 
   const monthDays = useMemo(() => {
     const gridStart = visibleMonth.startOf('month').startOf('week')
@@ -54,15 +101,61 @@ export const CalendarPage = () => {
     }, {})
   }, [filtered])
 
+  const parsedBkEvents = useMemo(() => parseBkScheduleText(bkScheduleText), [bkScheduleText])
+
+  const selectedDayEvents = useMemo(() => {
+    return [...(eventsByDay[selectedDay] ?? [])].sort(
+      (left, right) => new Date(left.startAt).getTime() - new Date(right.startAt).getTime()
+    )
+  }, [eventsByDay, selectedDay])
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!title.trim()) {
       return
     }
 
-    await calendarService.create({ title, startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString() })
+    await calendarService.create({
+      title,
+      startAt: new Date(startAt).toISOString(),
+      endAt: new Date(endAt).toISOString()
+    })
     setTitle('')
     await refresh()
+  }
+
+  const importBkEvents = async () => {
+    if (!parsedBkEvents.length) {
+      setImportStatus('No recognizable BK schedule events found yet.')
+      return
+    }
+
+    setImporting(true)
+    setImportStatus(null)
+    try {
+      for (const event of parsedBkEvents) {
+        await calendarService.create({
+          title: event.title,
+          startAt: event.startAt,
+          endAt: event.endAt,
+          description: event.description,
+          location: event.location,
+          colorTag: '#2563eb'
+        })
+      }
+
+      const importedCount = parsedBkEvents.length
+      setBkScheduleText('')
+      const firstImportedDay = dayjs(parsedBkEvents[0].startAt)
+      setSelectedDay(firstImportedDay.format('YYYY-MM-DD'))
+      setVisibleMonth(firstImportedDay.startOf('month'))
+      await refresh()
+      setImportStatus(`Imported ${importedCount} events into the calendar.`)
+    } catch (error) {
+      setImportStatus(error instanceof Error ? error.message : 'Import failed.')
+    } finally {
+      setImporting(false)
+    }
   }
 
   return (
@@ -76,11 +169,21 @@ export const CalendarPage = () => {
           <button type="button" className="ghost-button" onClick={() => setVisibleMonth(dayjs().startOf('month'))}>
             Today
           </button>
-          <button type="button" className="icon-button" aria-label="Previous month" onClick={() => setVisibleMonth((month) => month.subtract(1, 'month'))}>
-            ‹
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Previous month"
+            onClick={() => setVisibleMonth((month) => month.subtract(1, 'month'))}
+          >
+            &lt;
           </button>
-          <button type="button" className="icon-button" aria-label="Next month" onClick={() => setVisibleMonth((month) => month.add(1, 'month'))}>
-            ›
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Next month"
+            onClick={() => setVisibleMonth((month) => month.add(1, 'month'))}
+          >
+            &gt;
           </button>
           <button type="button" onClick={() => void refresh()} disabled={loading}>
             Refresh
@@ -93,40 +196,107 @@ export const CalendarPage = () => {
       <div className="calendar-layout">
         <aside className="calendar-sidebar">
           <section className="calendar-panel">
-            <h3>Create Event</h3>
-            <form className="calendar-form" onSubmit={(event) => void submit(event)}>
-              <label htmlFor="event-title">Title</label>
-              <input
-                id="event-title"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Class, deadline, meeting..."
-                required
-              />
+            <div className="calendar-input-tabs" role="tablist" aria-label="Calendar input mode">
+              <button
+                type="button"
+                className={inputMode === 'manual' ? 'active' : ''}
+                onClick={() => setInputMode('manual')}
+              >
+                Manual event
+              </button>
+              <button
+                type="button"
+                className={inputMode === 'bk' ? 'active' : ''}
+                onClick={() => setInputMode('bk')}
+              >
+                BK import
+              </button>
+            </div>
 
-              <label htmlFor="event-start">Start</label>
-              <input
-                id="event-start"
-                type="datetime-local"
-                value={startAt}
-                onChange={(event) => setStartAt(event.target.value)}
-              />
+            {inputMode === 'manual' ? (
+              <>
+                <h3>Create Event</h3>
+                <form className="calendar-form" onSubmit={(event) => void submit(event)}>
+                  <label htmlFor="event-title">Title</label>
+                  <input
+                    id="event-title"
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    placeholder="Class, deadline, meeting..."
+                    required
+                  />
 
-              <label htmlFor="event-end">End</label>
-              <input
-                id="event-end"
-                type="datetime-local"
-                value={endAt}
-                onChange={(event) => setEndAt(event.target.value)}
-              />
+                  <label htmlFor="event-start">Start</label>
+                  <input
+                    id="event-start"
+                    type="datetime-local"
+                    value={startAt}
+                    onChange={(event) => setStartAt(event.target.value)}
+                  />
 
-              <button type="submit">Save Event</button>
-            </form>
+                  <label htmlFor="event-end">End</label>
+                  <input
+                    id="event-end"
+                    type="datetime-local"
+                    value={endAt}
+                    onChange={(event) => setEndAt(event.target.value)}
+                  />
+
+                  <button type="submit">Save Event</button>
+                </form>
+              </>
+            ) : (
+              <div className="bk-import">
+                <h3>BK Schedule Import</h3>
+                <label htmlFor="bk-schedule-text">Paste schedule text</label>
+                <textarea
+                  id="bk-schedule-text"
+                  value={bkScheduleText}
+                  onChange={(event) => {
+                    setBkScheduleText(event.target.value)
+                    setImportStatus(null)
+                  }}
+                  placeholder="Paste the official BK schedule page text here after using Ctrl+A, Ctrl+C."
+                  rows={10}
+                />
+                <p className="calendar-hint">
+                  Reads the official table columns, expands TUAN HOC week numbers into class dates, and keeps course id,
+                  group, room, and campus in the event details.
+                </p>
+                <div className="bk-import-actions">
+                  <span>{parsedBkEvents.length} event previews</span>
+                  <button
+                    type="button"
+                    onClick={() => void importBkEvents()}
+                    disabled={!parsedBkEvents.length || importing}
+                  >
+                    {importing ? 'Importing...' : 'Import to calendar'}
+                  </button>
+                </div>
+                {importStatus ? <p className="bk-import-status">{importStatus}</p> : null}
+                <ul className="bk-preview-list">
+                  {parsedBkEvents.length ? (
+                    parsedBkEvents.slice(0, 5).map((event) => (
+                      <li key={`${event.startAt}-${event.title}`}>
+                        <strong>{event.title}</strong>
+                        <span>
+                          {dayjs(event.startAt).format('MMM D, h:mm A')} - {dayjs(event.endAt).format('h:mm A')}
+                        </span>
+                      </li>
+                    ))
+                  ) : (
+                    <li>No recognizable classes yet</li>
+                  )}
+                </ul>
+              </div>
+            )}
           </section>
 
           <section className="calendar-panel">
             <h3>Find Events</h3>
-            <label className="sr-only" htmlFor="event-search">Search</label>
+            <label className="sr-only" htmlFor="event-search">
+              Search
+            </label>
             <input
               id="event-search"
               placeholder="Search by title"
@@ -134,9 +304,15 @@ export const CalendarPage = () => {
               onChange={(event) => setSearch(event.target.value)}
             />
             <div className="calendar-stats">
-              <p><strong>{todayEvents.length}</strong> today</p>
-              <p><strong>{nextSevenDays.length}</strong> next 7 days</p>
-              <p><strong>{filtered.length}</strong> total shown</p>
+              <p>
+                <strong>{todayEvents.length}</strong> today
+              </p>
+              <p>
+                <strong>{nextSevenDays.length}</strong> next 7 days
+              </p>
+              <p>
+                <strong>{filtered.length}</strong> total shown
+              </p>
             </div>
           </section>
         </aside>
@@ -152,7 +328,7 @@ export const CalendarPage = () => {
             {monthDays.map((day) => {
               const key = day.format('YYYY-MM-DD')
               const dayEvents = eventsByDay[key] ?? []
-              const hiddenCount = Math.max(dayEvents.length - 3, 0)
+              const hiddenCount = Math.max(dayEvents.length - 4, 0)
 
               return (
                 <article
@@ -160,27 +336,36 @@ export const CalendarPage = () => {
                   className={[
                     'calendar-day',
                     day.isSame(visibleMonth, 'month') ? '' : 'outside-month',
-                    day.isSame(dayjs(), 'day') ? 'today' : ''
-                  ].filter(Boolean).join(' ')}
+                    day.isSame(dayjs(), 'day') ? 'today' : '',
+                    selectedDay === key ? 'selected' : ''
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={() => {
+                    setSelectedDay(key)
+                    setExpandedEventId(null)
+                  }}
                 >
                   <div className="calendar-day-number">{day.format('D')}</div>
                   <div className="calendar-day-events">
-                    {dayEvents.slice(0, 3).map((event, index) => (
-                      <div key={event.id} className="calendar-event-chip">
-                        <span style={{ backgroundColor: event.colorTag ?? eventColors[index % eventColors.length] }} />
-                        <span>{dayjs(event.startAt).format('h:mm A')}</span>
-                        <strong>{event.title}</strong>
-                        <button
-                          type="button"
-                          aria-label={`Delete ${event.title}`}
-                          onClick={() =>
-                            void calendarService.delete(event.id).then(async () => {
-                              await refresh()
-                            })
-                          }
-                        >
-                          ×
-                        </button>
+                    {dayEvents.slice(0, 4).map((event, index) => (
+                      <div
+                        key={event.id}
+                        className="calendar-event-chip"
+                        onClick={(clickEvent) => {
+                          clickEvent.stopPropagation()
+                          setSelectedDay(key)
+                          setExpandedEventId(event.id)
+                        }}
+                      >
+                        <span
+                          className="event-dot"
+                          style={{ backgroundColor: event.colorTag ?? eventColors[index % eventColors.length] }}
+                        />
+                        <div>
+                          <span>{dayjs(event.startAt).format('h:mm A')}</span>
+                          <strong>{event.title}</strong>
+                        </div>
                       </div>
                     ))}
                     {hiddenCount ? <small>{hiddenCount} more</small> : null}
@@ -192,23 +377,80 @@ export const CalendarPage = () => {
         </div>
       </div>
 
-      <section className="calendar-agenda">
-        <h3>Upcoming</h3>
-        <ul>
-          {filtered.length ? (
-            filtered.slice(0, 8).map((event) => (
-              <li key={event.id}>
-                <div>
-                  <strong>{event.title}</strong>
-                  <p>{new Date(event.startAt).toLocaleString()} - {new Date(event.endAt).toLocaleString()}</p>
-                </div>
-                <small>{event.syncStatus}</small>
-              </li>
-            ))
-          ) : (
-            <li>No events yet</li>
-          )}
-        </ul>
+      <section className="calendar-day-view">
+        <div className="day-view-header">
+          <div>
+            <h3>{dayjs(selectedDay).format('dddd, MMMM D')}</h3>
+            <p>{selectedDayEvents.length} events</p>
+          </div>
+          <button type="button" className="ghost-button" onClick={() => setSelectedDay(dayjs().format('YYYY-MM-DD'))}>
+            Today
+          </button>
+        </div>
+
+        <div className="day-timeline" style={{ minHeight: `${(timelineEndHour - timelineStartHour) * hourHeight}px` }}>
+          {timelineHours.map((hour) => {
+            return (
+              <div key={hour} className="timeline-row">
+                <div className="timeline-hour">{dayjs().hour(hour % 24).minute(0).format('h A')}</div>
+                <div className="timeline-line" />
+              </div>
+            )
+          })}
+          <div className="timeline-events-layer">
+            {selectedDayEvents.map((event) => {
+              const expanded = expandedEventId === event.id
+              const details = getEventDisplayDetails(event)
+              const position = getTimelinePosition(event)
+
+              return (
+                <article
+                  key={event.id}
+                  className={expanded ? 'day-event expanded' : 'day-event'}
+                  style={{
+                    top: `${position.top}px`,
+                    minHeight: `${position.height}px`
+                  }}
+                  onClick={() => setExpandedEventId(expanded ? null : event.id)}
+                >
+                  <div className="day-event-main">
+                    <span style={{ backgroundColor: event.colorTag ?? '#2563eb' }} />
+                    <div>
+                      <strong>{details.title}</strong>
+                      <p>
+                        {dayjs(event.startAt).format('h:mm A')} - {dayjs(event.endAt).format('h:mm A')}
+                      </p>
+                    </div>
+                  </div>
+                  {expanded ? (
+                    <div className="day-event-details">
+                      {event.location ? <p><strong>Location</strong><span>{event.location}</span></p> : null}
+                      {details.classGroup ? <p><strong>Group</strong><span>{details.classGroup}</span></p> : null}
+                      {details.period ? <p><strong>Period</strong><span>{details.period}</span></p> : null}
+                      {details.credits ? <p><strong>Credits</strong><span>{details.credits}</span></p> : null}
+                      {details.tuitionCredits ? <p><strong>Tuition credits</strong><span>{details.tuitionCredits}</span></p> : null}
+                      {details.campus ? <p><strong>Campus</strong><span>{details.campus}</span></p> : null}
+                      {details.studyWeeks ? <p><strong>Study weeks</strong><span>{details.studyWeeks}</span></p> : null}
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={(clickEvent) => {
+                          clickEvent.stopPropagation()
+                          void calendarService.delete(event.id).then(async () => {
+                            setExpandedEventId(null)
+                            await refresh()
+                          })
+                        }}
+                      >
+                        Delete Event
+                      </button>
+                    </div>
+                  ) : null}
+                </article>
+              )
+            })}
+          </div>
+        </div>
       </section>
     </section>
   )

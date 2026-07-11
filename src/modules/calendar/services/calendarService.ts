@@ -1,8 +1,17 @@
 import type { CalendarEvent } from '../../../shared/types/models'
+import type { BklifeApi } from '../../../shared/types/ipc'
+
+const getBklifeApi = (): BklifeApi => {
+  if (!window.bklife) {
+    throw new Error('Bklife API is unavailable. Open the app in Electron with npm run dev, not the Vite browser tab.')
+  }
+
+  return window.bklife
+}
 
 export const calendarService = {
   async list() {
-    return (await window.bklife.calendar.list()) as CalendarEvent[]
+    return (await getBklifeApi().calendar.list()) as CalendarEvent[]
   },
   async create(payload: {
     title: string
@@ -12,7 +21,7 @@ export const calendarService = {
     location?: string
     colorTag?: string
   }) {
-    return window.bklife.calendar.create({
+    return getBklifeApi().calendar.create({
       ...payload,
       allDay: false,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -21,6 +30,6 @@ export const calendarService = {
     })
   },
   async delete(id: number) {
-    return window.bklife.calendar.delete(id)
+    return getBklifeApi().calendar.delete(id)
   }
 }
