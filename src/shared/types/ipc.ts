@@ -4,6 +4,7 @@ export type BklifeApi = {
     create: (payload: unknown) => Promise<{ id: number }>
     update: (payload: unknown) => Promise<{ ok: boolean }>
     delete: (id: number) => Promise<{ ok: boolean }>
+    clear: () => Promise<{ ok: boolean; deletedCount: number }>
   }
   budget: {
     summary: () => Promise<unknown>

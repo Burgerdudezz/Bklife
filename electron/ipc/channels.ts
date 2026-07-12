@@ -3,6 +3,7 @@ export const channel = {
   calendarCreate: 'calendar:create',
   calendarUpdate: 'calendar:update',
   calendarDelete: 'calendar:delete',
+  calendarClear: 'calendar:clear',
   budgetSummary: 'budget:summary',
   budgetListTransactions: 'budget:list-transactions',
   budgetCreateTransaction: 'budget:create-transaction',

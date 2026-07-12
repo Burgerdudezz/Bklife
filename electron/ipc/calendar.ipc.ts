@@ -17,6 +17,24 @@ const toEvent = (row: Record<string, unknown>) => ({
   syncStatus: String(row.sync_status)
 })
 
+const queueExternalDeletion = (
+  db: ReturnType<typeof getDatabase>,
+  event: Record<string, unknown>
+) => {
+  if (!event.external_id) {
+    return
+  }
+
+  const payload = JSON.stringify({
+    externalId: String(event.external_id),
+    provider: String(event.provider)
+  })
+
+  db.prepare(
+    'INSERT INTO calendar_sync_queue(event_id, action, payload, status) VALUES (NULL, ?, ?, ?)'
+  ).run('delete', payload, 'pending')
+}
+
 export const registerCalendarIpc = () => {
   ipcMain.handle(channel.calendarList, () => {
     const db = getDatabase()
@@ -97,14 +115,36 @@ export const registerCalendarIpc = () => {
   ipcMain.handle(channel.calendarDelete, (_, payload: unknown) => {
     const { id } = idSchema.parse(payload)
     const db = getDatabase()
+    const deleteEvent = db.transaction(() => {
+      const existing = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id) as
+        | Record<string, unknown>
+        | undefined
 
-    db.prepare('DELETE FROM calendar_events WHERE id = ?').run(id)
-    db.prepare('INSERT INTO calendar_sync_queue(event_id, action, status) VALUES (?, ?, ?)').run(
-      id,
-      'delete',
-      'pending'
-    )
+      if (!existing) {
+        return
+      }
+
+      queueExternalDeletion(db, existing)
+      db.prepare('DELETE FROM calendar_events WHERE id = ?').run(id)
+    })
+
+    deleteEvent()
 
     return { ok: true }
+  })
+
+  ipcMain.handle(channel.calendarClear, () => {
+    const db = getDatabase()
+    const clearEvents = db.transaction(() => {
+      const events = db.prepare('SELECT * FROM calendar_events').all() as Record<string, unknown>[]
+
+      for (const event of events) {
+        queueExternalDeletion(db, event)
+      }
+
+      return Number(db.prepare('DELETE FROM calendar_events').run().changes)
+    })
+
+    return { ok: true, deletedCount: clearEvents() }
   })
 }

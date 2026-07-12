@@ -6,7 +6,8 @@ const api = {
     list: () => ipcRenderer.invoke(channel.calendarList),
     create: (payload: unknown) => ipcRenderer.invoke(channel.calendarCreate, payload),
     update: (payload: unknown) => ipcRenderer.invoke(channel.calendarUpdate, payload),
-    delete: (id: number) => ipcRenderer.invoke(channel.calendarDelete, { id })
+    delete: (id: number) => ipcRenderer.invoke(channel.calendarDelete, { id }),
+    clear: () => ipcRenderer.invoke(channel.calendarClear)
   },
   budget: {
     summary: () => ipcRenderer.invoke(channel.budgetSummary),

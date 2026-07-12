@@ -31,5 +31,8 @@ export const calendarService = {
   },
   async delete(id: number) {
     return getBklifeApi().calendar.delete(id)
+  },
+  async clear() {
+    return getBklifeApi().calendar.clear()
   }
 }

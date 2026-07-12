@@ -21,12 +21,29 @@ const getDescriptionValue = (description: string | null, label: string) => {
   return description?.match(new RegExp(`^${label}:\\s*(.+)$`, 'm'))?.[1]?.trim() ?? null
 }
 
+const getSubjectColorKey = (event: { title: string; description?: string | null }) => {
+  const source = event.description?.match(/^(?:Course|Exam):\s*(.+)$/m)?.[1] ?? event.title
+  const courseId = source.match(/\b[A-Z]{2}\d{4}\b/i)?.[0]
+
+  return courseId?.toUpperCase() ?? source.trim().toLowerCase()
+}
+
+const takeRandomColor = (availableColors: string[]) => {
+  if (!availableColors.length) {
+    availableColors.push(...eventColors)
+  }
+
+  const index = Math.floor(Math.random() * availableColors.length)
+  return availableColors.splice(index, 1)[0] ?? '#2563eb'
+}
+
 const getEventDisplayDetails = (event: CalendarEvent) => {
   const course = getDescriptionValue(event.description, 'Course')
 
   return {
     title: course ?? event.title,
     classGroup: getDescriptionValue(event.description, 'Class group'),
+    examType: getDescriptionValue(event.description, 'Exam type'),
     credits: getDescriptionValue(event.description, 'Credits'),
     tuitionCredits: getDescriptionValue(event.description, 'Tuition credits'),
     period: getDescriptionValue(event.description, 'Period'),
@@ -60,6 +77,9 @@ export const CalendarPage = () => {
   const [importStatus, setImportStatus] = useState<string | null>(null)
   const [selectedDay, setSelectedDay] = useState(dayjs().format('YYYY-MM-DD'))
   const [expandedEventId, setExpandedEventId] = useState<number | null>(null)
+  const [clearing, setClearing] = useState(false)
+  const [calendarActionError, setCalendarActionError] = useState<string | null>(null)
+  const [calendarActionStatus, setCalendarActionStatus] = useState<string | null>(null)
 
   useEffect(() => {
     void refresh()
@@ -133,28 +153,82 @@ export const CalendarPage = () => {
     setImporting(true)
     setImportStatus(null)
     try {
+      const batchColors = new Map<string, string>()
+      const storedEvents = await calendarService.list()
+
+      for (const storedEvent of storedEvents) {
+        const colorKey = getSubjectColorKey(storedEvent)
+        if (storedEvent.colorTag && !batchColors.has(colorKey)) {
+          batchColors.set(colorKey, storedEvent.colorTag)
+        }
+      }
+
+      const usedColors = new Set(batchColors.values())
+      const availableColors = eventColors.filter((color) => !usedColors.has(color))
+
       for (const event of parsedBkEvents) {
+        const colorKey = getSubjectColorKey(event)
+        const color = batchColors.get(colorKey) ?? takeRandomColor(availableColors)
+        batchColors.set(colorKey, color)
+
         await calendarService.create({
           title: event.title,
           startAt: event.startAt,
           endAt: event.endAt,
           description: event.description,
           location: event.location,
-          colorTag: '#2563eb'
+          colorTag: color
         })
       }
 
-      const importedCount = parsedBkEvents.length
       setBkScheduleText('')
-      const firstImportedDay = dayjs(parsedBkEvents[0].startAt)
-      setSelectedDay(firstImportedDay.format('YYYY-MM-DD'))
-      setVisibleMonth(firstImportedDay.startOf('month'))
       await refresh()
-      setImportStatus(`Imported ${importedCount} events into the calendar.`)
+      setImportStatus(`Imported ${parsedBkEvents.length} events into the calendar.`)
     } catch (error) {
       setImportStatus(error instanceof Error ? error.message : 'Import failed.')
     } finally {
       setImporting(false)
+    }
+  }
+
+  const deleteCalendarEvent = async (event: CalendarEvent) => {
+    if (!window.confirm(`Delete "${event.title}"?`)) {
+      return
+    }
+
+    setCalendarActionError(null)
+    setCalendarActionStatus(null)
+    try {
+      await calendarService.delete(event.id)
+      setExpandedEventId(null)
+      await refresh()
+      setCalendarActionStatus(`Deleted "${event.title}".`)
+    } catch (error) {
+      setCalendarActionError(error instanceof Error ? error.message : 'Could not delete the event.')
+    }
+  }
+
+  const clearAllEvents = async () => {
+    if (!events.length || clearing) {
+      return
+    }
+
+    if (!window.confirm(`Delete all ${events.length} calendar events? This cannot be undone.`)) {
+      return
+    }
+
+    setClearing(true)
+    setCalendarActionError(null)
+    setCalendarActionStatus(null)
+    try {
+      const result = await calendarService.clear()
+      setExpandedEventId(null)
+      await refresh()
+      setCalendarActionStatus(`Deleted ${result.deletedCount} calendar events.`)
+    } catch (error) {
+      setCalendarActionError(error instanceof Error ? error.message : 'Could not clear the calendar.')
+    } finally {
+      setClearing(false)
     }
   }
 
@@ -188,10 +262,20 @@ export const CalendarPage = () => {
           <button type="button" onClick={() => void refresh()} disabled={loading}>
             Refresh
           </button>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => void clearAllEvents()}
+            disabled={!events.length || clearing}
+          >
+            {clearing ? 'Clearing...' : 'Clear all'}
+          </button>
         </div>
       </header>
 
       {error ? <p className="calendar-error">{error}</p> : null}
+      {calendarActionError ? <p className="calendar-error">{calendarActionError}</p> : null}
+      {calendarActionStatus ? <p className="calendar-status">{calendarActionStatus}</p> : null}
 
       <div className="calendar-layout">
         <aside className="calendar-sidebar">
@@ -259,10 +343,6 @@ export const CalendarPage = () => {
                   placeholder="Paste the official BK schedule page text here after using Ctrl+A, Ctrl+C."
                   rows={10}
                 />
-                <p className="calendar-hint">
-                  Reads the official table columns, expands TUAN HOC week numbers into class dates, and keeps course id,
-                  group, room, and campus in the event details.
-                </p>
                 <div className="bk-import-actions">
                   <span>{parsedBkEvents.length} event previews</span>
                   <button
@@ -352,6 +432,7 @@ export const CalendarPage = () => {
                       <div
                         key={event.id}
                         className="calendar-event-chip"
+                        style={{ backgroundColor: event.colorTag ?? eventColors[index % eventColors.length] }}
                         onClick={(clickEvent) => {
                           clickEvent.stopPropagation()
                           setSelectedDay(key)
@@ -426,6 +507,7 @@ export const CalendarPage = () => {
                     <div className="day-event-details">
                       {event.location ? <p><strong>Location</strong><span>{event.location}</span></p> : null}
                       {details.classGroup ? <p><strong>Group</strong><span>{details.classGroup}</span></p> : null}
+                      {details.examType ? <p><strong>Exam type</strong><span>{details.examType}</span></p> : null}
                       {details.period ? <p><strong>Period</strong><span>{details.period}</span></p> : null}
                       {details.credits ? <p><strong>Credits</strong><span>{details.credits}</span></p> : null}
                       {details.tuitionCredits ? <p><strong>Tuition credits</strong><span>{details.tuitionCredits}</span></p> : null}
@@ -436,10 +518,7 @@ export const CalendarPage = () => {
                         className="danger"
                         onClick={(clickEvent) => {
                           clickEvent.stopPropagation()
-                          void calendarService.delete(event.id).then(async () => {
-                            setExpandedEventId(null)
-                            await refresh()
-                          })
+                          void deleteCalendarEvent(event)
                         }}
                       >
                         Delete Event

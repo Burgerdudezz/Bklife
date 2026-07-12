@@ -60,6 +60,15 @@
   background: #fef2f2;
 }
 
+.calendar-status {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  color: #166534;
+  background: #f0fdf4;
+}
+
 .calendar-layout {
   min-height: 650px;
   display: grid;
@@ -142,11 +151,6 @@
 .bk-import {
   display: grid;
   gap: 0.65rem;
-}
-
-.calendar-hint {
-  color: #64748b;
-  font-size: 0.84rem;
 }
 
 .bk-import-actions {
