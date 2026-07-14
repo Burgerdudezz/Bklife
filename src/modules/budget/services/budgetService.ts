@@ -27,11 +27,12 @@ export const budgetService = {
   async deleteTransaction(id: number) {
     return window.bklife.budget.deleteTransaction(id)
   },
-  async setGoal(categoryId: number, targetDollars: number) {
+  async setGoal(categoryId: number, targetDollars: number, goalName: string) {
     return window.bklife.budget.setGoal({
       categoryId,
       monthKey: dayjs().format('YYYY-MM'),
-      targetCents: Math.round(targetDollars * 100)
+      targetCents: Math.round(targetDollars * 100),
+      goalName
     })
   },
   async summary() {

@@ -30,6 +30,7 @@ export const budgetTransactionSchema = z.object({
 
 export const budgetGoalSchema = z.object({
   categoryId: z.number().int().positive(),
+  goalName: z.string().trim().min(1).max(100),
   monthKey: z.string().regex(/^\d{4}-\d{2}$/),
   targetCents: z.number().int().positive()
 })

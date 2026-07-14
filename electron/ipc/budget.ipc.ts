@@ -61,11 +61,13 @@ export const registerBudgetIpc = () => {
     const db = getDatabase()
 
     db.prepare(
-      `INSERT INTO budget_goals(category_id, month_key, target_cents, updated_at)
-       VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+      `INSERT INTO budget_goals(category_id, goal_name, month_key, target_cents, updated_at)
+       VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
        ON CONFLICT(category_id, month_key)
-       DO UPDATE SET target_cents = excluded.target_cents, updated_at = CURRENT_TIMESTAMP`
-    ).run(input.categoryId, input.monthKey, input.targetCents)
+       DO UPDATE SET target_cents = excluded.target_cents, 
+       goal_name = excluded.goal_name,
+       updated_at = CURRENT_TIMESTAMP`
+    ).run(input.categoryId, input.goalName, input.monthKey, input.targetCents)
 
     return { ok: true }
   })

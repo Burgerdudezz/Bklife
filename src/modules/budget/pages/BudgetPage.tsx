@@ -11,6 +11,7 @@ export const BudgetPage = () => {
   const [note, setNote] = useState('')
   const [goalCategoryId, setGoalCategoryId] = useState<number | null>(null)
   const [goalAmount, setGoalAmount] = useState('')
+  const [goalName, setGoalName] = useState('')
 
   useEffect(() => {
     void refresh()
@@ -55,8 +56,9 @@ export const BudgetPage = () => {
       return
     }
 
-    await budgetService.setGoal(selectedGoalCategoryId, Number(goalAmount))
+    await budgetService.setGoal(selectedGoalCategoryId, Number(goalAmount), goalName)
     setGoalAmount('')
+    setGoalName('')
   }
 
   return (
@@ -142,6 +144,15 @@ export const BudgetPage = () => {
                 step="0.01"
                 value={goalAmount}
                 onChange={(event) => setGoalAmount(event.target.value)}
+              />
+            </div>
+            <div className  ="form-row">
+              <label htmlFor="goal-name">Goal Name</label>
+              <input
+              id="goal-name"
+              type="text"
+              value={goalName}
+              onChange={(event) => setGoalName(event.target.value)}
               />
             </div>
             <button type="submit">Save Goal</button>
