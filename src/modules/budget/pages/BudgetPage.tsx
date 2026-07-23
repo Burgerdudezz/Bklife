@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { budgetService } from '../services/budgetService'
 import { useBudgetStore } from '../store/budgetStore'
-import { centsToCurrency } from '../../../shared/utils/currency'
+import { vndToCurrency } from '../../../shared/utils/currency'
 
 export const BudgetPage = () => {
-  const { transactions, categories, loading, error, refresh } = useBudgetStore()
+  const { transactions, savingGoals, categories, loading, error, refresh } = useBudgetStore()
   const [categoryId, setCategoryId] = useState<number | null>(null)
   const [kind, setKind] = useState<'income' | 'expense'>('expense')
   const [amount, setAmount] = useState('')
@@ -24,10 +24,10 @@ export const BudgetPage = () => {
     () =>
       transactions.reduce((acc, transaction) => {
         if (transaction.kind === 'income') {
-          return acc + transaction.amount_cents
+          return acc + transaction.amount_vnd
         }
 
-        return acc - transaction.amount_cents
+        return acc - transaction.amount_vnd
       }, 0),
     [transactions]
   )
@@ -41,7 +41,7 @@ export const BudgetPage = () => {
     await budgetService.createTransaction({
       categoryId: selectedCategoryId,
       kind,
-      amountDollars: Number(amount),
+      amountVnd: Number(amount),
       note
     })
 
@@ -49,6 +49,24 @@ export const BudgetPage = () => {
     setNote('')
     await refresh()
   }
+  const submitSavingGoal = async (event: React.FormEvent) => {
+  event.preventDefault()
+
+  if (!goalName.trim() || Number(goalAmount) <= 0) {
+    return
+  }
+
+  await budgetService.createSavingGoal({
+    name: goalName,
+    targetVnd: Number(goalAmount),
+    targetDate: null,
+    priority: 0
+  })
+
+  setGoalName('')
+  setGoalAmount('')
+  await refresh()
+}
 
   const submitGoal = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -101,12 +119,12 @@ export const BudgetPage = () => {
               </select>
             </div>
             <div className="form-row">
-              <label htmlFor="budget-amount">Amount ($)</label>
+              <label htmlFor="budget-amount">Amount (VND)</label>
               <input
                 id="budget-amount"
                 type="number"
                 min="0"
-                step="0.01"
+                step="1000"
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
               />
@@ -136,29 +154,53 @@ export const BudgetPage = () => {
               </select>
             </div>
             <div className="form-row">
-              <label htmlFor="goal-amount">Target ($)</label>
+              <label htmlFor="goal-amount">Target (VND)</label>
               <input
                 id="goal-amount"
                 type="number"
                 min="0"
-                step="0.01"
+                step="1000"
                 value={goalAmount}
                 onChange={(event) => setGoalAmount(event.target.value)}
               />
             </div>
-            <div className  ="form-row">
+            <div className="form-row">
               <label htmlFor="goal-name">Goal Name</label>
               <input
-              id="goal-name"
-              type="text"
-              value={goalName}
-              onChange={(event) => setGoalName(event.target.value)}
+                id="goal-name"
+                type="text"
+                value={goalName}
+                onChange={(event) => setGoalName(event.target.value)}
               />
             </div>
             <button type="submit">Save Goal</button>
           </form>
-          <p style={{ marginTop: '0.75rem' }}>Net balance: {centsToCurrency(total)}</p>
+          <p style={{ marginTop: '0.75rem' }}>Net balance: {vndToCurrency(total)}</p>
         </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <h3>Current Goals</h3>
+        <ul className="list">
+          {savingGoals.length ? (
+            savingGoals.map((goal) => (
+              <li key={goal.id} className="list-item">
+                <div>
+                  <strong>{goal.name}</strong>
+                  <p>
+                    {vndToCurrency(goal.currentVnd)} / {vndToCurrency(goal.targetVnd)}
+                  </p>
+                  <small>
+                    {goal.targetDate ? `Target date: ${goal.targetDate}` : 'No target date'}
+                  </small>
+                </div>
+                <span>{goal.status}</span>
+              </li>
+            ))
+          ) : (
+            <li className="list-item">No savings goals yet</li>
+          )}
+        </ul>
       </div>
 
       <div className="card" style={{ marginTop: '1rem' }}>
@@ -170,7 +212,7 @@ export const BudgetPage = () => {
                 <div>
                   <strong>{transaction.category_name ?? 'Uncategorized'}</strong>
                   <p>
-                    {transaction.kind} · {centsToCurrency(transaction.amount_cents)} ·{' '}
+                    {transaction.kind} · {vndToCurrency(transaction.amount_vnd)} ·{' '}
                     {new Date(transaction.occurred_at).toLocaleString()}
                   </p>
                 </div>

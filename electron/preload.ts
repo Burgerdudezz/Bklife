@@ -17,7 +17,14 @@ const api = {
     deleteTransaction: (id: number) =>
       ipcRenderer.invoke(channel.budgetDeleteTransaction, { id }),
     listCategories: () => ipcRenderer.invoke(channel.budgetListCategories),
-    setGoal: (payload: unknown) => ipcRenderer.invoke(channel.budgetSetGoal, payload)
+    setGoal: (payload: unknown) => ipcRenderer.invoke(channel.budgetSetGoal, payload),
+    listSavingGoals: () => ipcRenderer.invoke(channel.budgetListSavingGoals),
+    createSavingGoal: (payload: unknown) =>
+      ipcRenderer.invoke(channel.budgetCreateSavingGoal, payload),
+    updateSavingGoal: (payload: unknown) =>
+      ipcRenderer.invoke(channel.budgetUpdateSavingGoal, payload),
+    deleteSavingGoal: (id: number) =>
+      ipcRenderer.invoke(channel.budgetDeleteSavingGoal, { id })
   },
   calories: {
     summary: () => ipcRenderer.invoke(channel.caloriesSummary),

@@ -1,5 +1,6 @@
 import dayjs from 'dayjs'
 import type { BudgetCategory, BudgetTransaction } from '../../../shared/types/models'
+import type {SavingGoal} from '../types/budget.types'
 
 export const budgetService = {
   async listTransactions() {
@@ -8,30 +9,47 @@ export const budgetService = {
   async listCategories() {
     return (await window.bklife.budget.listCategories()) as BudgetCategory[]
   },
+  async listSavingGoals() {
+    return (await window.bklife.budget.listSavingGoals()) as SavingGoal[]
+  },
+  async createSavingGoal(payload: {
+  name: string
+  targetVnd: number
+  targetDate?: string | null
+  priority?: number
+}) {
+  return window.bklife.budget.createSavingGoal({
+    name: payload.name.trim(),
+    targetVnd: Math.round(payload.targetVnd),
+    targetDate: payload.targetDate || null,
+    priority: payload.priority ?? 0
+  })
+},
   async createTransaction(payload: {
     categoryId: number
     kind: 'income' | 'expense'
-    amountDollars: number
+    amountVnd: number
     note?: string
   }) {
     return window.bklife.budget.createTransaction({
       categoryId: payload.categoryId,
       kind: payload.kind,
-      amountCents: Math.round(payload.amountDollars * 100),
+      amountVnd: Math.round(payload.amountVnd),
       occurredAt: dayjs().toISOString(),
       note: payload.note ?? null,
       paymentMethod: null,
       accountName: null
     })
   },
+  
   async deleteTransaction(id: number) {
     return window.bklife.budget.deleteTransaction(id)
   },
-  async setGoal(categoryId: number, targetDollars: number, goalName: string) {
+  async setGoal(categoryId: number, targetVnd: number, goalName: string) {
     return window.bklife.budget.setGoal({
       categoryId,
       monthKey: dayjs().format('YYYY-MM'),
-      targetCents: Math.round(targetDollars * 100),
+      targetVnd: Math.round(targetVnd),
       goalName
     })
   },

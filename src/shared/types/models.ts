@@ -25,7 +25,7 @@ export type BudgetTransaction = {
   category_id: number | null
   category_name: string | null
   kind: 'income' | 'expense'
-  amount_cents: number
+  amount_vnd: number
   occurred_at: string
   note: string | null
   payment_method: string | null

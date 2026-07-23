@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS budget_transactions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   category_id INTEGER,
   kind TEXT NOT NULL,
-  amount_cents INTEGER NOT NULL,
+  amount_vnd INTEGER NOT NULL,
   occurred_at TEXT NOT NULL,
   note TEXT,
   payment_method TEXT,
@@ -80,8 +80,9 @@ CREATE INDEX IF NOT EXISTS idx_budget_transactions_category_id ON budget_transac
 CREATE TABLE IF NOT EXISTS budget_goals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   category_id INTEGER,
+  goal_name TEXT NOT NULL,
   month_key TEXT NOT NULL,
-  target_cents INTEGER NOT NULL,
+  target_vnd INTEGER NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(category_id, month_key),
@@ -89,6 +90,31 @@ CREATE TABLE IF NOT EXISTS budget_goals (
 );
 
 CREATE INDEX IF NOT EXISTS idx_budget_goals_month_key ON budget_goals(month_key);
+
+CREATE TABLE IF NOT EXISTS savings_goals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  target_vnd INTEGER NOT NULL CHECK(target_vnd > 0),
+  target_date TEXT,
+  priority INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active'
+    CHECK(status IN ('active', 'completed', 'paused')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS savings_contributions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  goal_id INTEGER NOT NULL,
+  amount_vnd INTEGER NOT NULL CHECK(amount_vnd > 0),
+  occurred_at TEXT NOT NULL,
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(goal_id) REFERENCES savings_goals(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_savings_goals_status ON savings_goals(status);
+CREATE INDEX IF NOT EXISTS idx_savings_contributions_goal_id ON savings_contributions(goal_id);
 
 CREATE TABLE IF NOT EXISTS calorie_entries (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

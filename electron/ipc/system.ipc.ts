@@ -102,8 +102,8 @@ export const registerSystemIpc = () => {
     const budgetSnapshot = db
       .prepare(
         `SELECT
-          COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_cents END), 0) AS spent,
-          COALESCE(SUM(CASE WHEN kind = 'income' THEN amount_cents END), 0) AS income
+          COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_vnd END), 0) AS spent,
+          COALESCE(SUM(CASE WHEN kind = 'income' THEN amount_vnd END), 0) AS income
          FROM budget_transactions
          WHERE substr(occurred_at, 1, 7) = ?`
       )

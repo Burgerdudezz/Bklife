@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useDashboardStore } from '../store/dashboardStore'
-import { centsToCurrency } from '../../../shared/utils/currency'
+import { vndToCurrency } from '../../../shared/utils/currency'
 
 export const DashboardPage = () => {
   const { summary, loading, error, refresh } = useDashboardStore()
@@ -41,8 +41,8 @@ export const DashboardPage = () => {
           </div>
           <div className="card">
             <h3>This Month&apos;s Budget</h3>
-            <p>Spent: {centsToCurrency(summary.budget.spent)}</p>
-            <p>Income: {centsToCurrency(summary.budget.income)}</p>
+            <p>Spent: {vndToCurrency(summary.budget.spent)}</p>
+            <p>Income: {vndToCurrency(summary.budget.income)}</p>
             <h3 style={{ marginTop: '0.75rem' }}>Today&apos;s Calories</h3>
             <p>
               {summary.calories.consumed} / {summary.calories.goal} kcal

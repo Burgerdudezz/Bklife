@@ -1,1 +1,0 @@
-Alter Table budget_goals Add Column goal_name Text Not Null Default '';

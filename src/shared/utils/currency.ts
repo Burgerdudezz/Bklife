@@ -1,5 +1,6 @@
-export const centsToCurrency = (value: number) =>
-  new Intl.NumberFormat('en-US', {
+export const vndToCurrency = (value: number) =>
+  new Intl.NumberFormat('vi-VN', {
     style: 'currency',
-    currency: 'USD'
-  }).format(value / 100)
+    currency: 'VND',
+    maximumFractionDigits: 0
+  }).format(value)

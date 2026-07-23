@@ -21,7 +21,7 @@ export const idSchema = z.object({
 export const budgetTransactionSchema = z.object({
   categoryId: z.number().int().positive().nullable().optional(),
   kind: z.enum(['income', 'expense']),
-  amountCents: z.number().int().positive(),
+  amountVnd: z.number().int().positive(),
   occurredAt: z.string(),
   note: z.string().nullable().optional(),
   paymentMethod: z.string().nullable().optional(),
@@ -32,9 +32,19 @@ export const budgetGoalSchema = z.object({
   categoryId: z.number().int().positive(),
   goalName: z.string().trim().min(1).max(100),
   monthKey: z.string().regex(/^\d{4}-\d{2}$/),
-  targetCents: z.number().int().positive()
+  targetVnd: z.number().int().positive()
 })
 
+export const savingGoalSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  targetVnd: z.number().int().positive(),
+  targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  priority: z.number().int().nonnegative().optional().default(0),
+})
+
+export const savingGoalUpdateID = savingGoalSchema.extend({
+  id: z.number().int().positive()
+})
 export const calorieEntrySchema = z.object({
   foodName: z.string().min(1),
   consumedAt: z.string(),

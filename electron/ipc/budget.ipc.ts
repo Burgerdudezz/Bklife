@@ -5,7 +5,9 @@ import {
   budgetGoalSchema,
   budgetTransactionSchema,
   channel,
-  idSchema
+  idSchema,
+  savingGoalSchema,
+  savingGoalUpdateID
 } from './contracts'
 
 export const registerBudgetIpc = () => {
@@ -26,6 +28,51 @@ export const registerBudgetIpc = () => {
       .all()
   })
 
+  ipcMain.handle(channel.budgetCreateSavingGoal, (_, payload: unknown) => {
+    const input = savingGoalSchema.parse(payload)
+    const db = getDatabase()
+
+    const result= db
+      .prepare(
+        `INSERT INTO savings_goals(
+          name, target_vnd, target_date, priority
+        ) VALUES (?, ?, ?, ?)`
+      )
+      .run(
+        input.name,
+        input.targetVnd,
+        input.targetDate ?? null,
+        input.priority
+      )
+
+    return { id: Number(result.lastInsertRowid) }
+  })
+  
+  ipcMain.handle(channel.budgetUpdateSavingGoal, (_, payload: unknown) => {
+    const input = savingGoalUpdateID.parse(payload)
+    const db = getDatabase()
+    db.prepare(
+      `UPDATE savings_goals
+       SET name = ?, target_vnd = ?, target_date = ?, priority = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`
+    ).run(
+      input.name,
+      input.targetVnd,
+      input.targetDate ?? null,
+      input.priority,
+      input.id
+    )
+
+    return { id: input.id }
+  })
+
+  ipcMain.handle(channel.budgetDeleteSavingGoal, (_, payload: unknown) => {
+    const { id } = idSchema.parse(payload)
+    const db = getDatabase()
+    db.prepare('DELETE FROM savings_goals WHERE id = ?').run(id)
+    return { ok: true }
+  })
+
   ipcMain.handle(channel.budgetCreateTransaction, (_, payload: unknown) => {
     const input = budgetTransactionSchema.parse(payload)
     const db = getDatabase()
@@ -33,13 +80,13 @@ export const registerBudgetIpc = () => {
     const result = db
       .prepare(
         `INSERT INTO budget_transactions(
-          category_id, kind, amount_cents, occurred_at, note, payment_method, account_name, updated_at
+          category_id, kind, amount_vnd, occurred_at, note, payment_method, account_name, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
       )
       .run(
         input.categoryId ?? null,
         input.kind,
-        input.amountCents,
+        input.amountVnd,
         input.occurredAt,
         input.note ?? null,
         input.paymentMethod ?? null,
@@ -48,6 +95,35 @@ export const registerBudgetIpc = () => {
 
     return { id: Number(result.lastInsertRowid) }
   })
+ipcMain.handle(channel.budgetListSavingGoals, () => {
+  const db = getDatabase()
+
+  return db.prepare(
+    `SELECT
+      sg.id,
+      sg.name,
+      sg.target_vnd AS targetVnd,
+      sg.target_date AS targetDate,
+      sg.priority,
+      sg.status,
+      sg.created_at AS createdAt,
+      sg.updated_at AS updatedAt,
+      COALESCE(SUM(sc.amount_vnd), 0) AS currentVnd
+     FROM savings_goals sg
+     LEFT JOIN savings_contributions sc
+       ON sc.goal_id = sg.id
+     GROUP BY
+       sg.id,
+       sg.name,
+       sg.target_vnd,
+       sg.target_date,
+       sg.priority,
+       sg.status,
+       sg.created_at,
+       sg.updated_at
+     ORDER BY sg.priority DESC, sg.created_at ASC`
+  ).all()
+})
 
   ipcMain.handle(channel.budgetDeleteTransaction, (_, payload: unknown) => {
     const { id } = idSchema.parse(payload)
@@ -61,13 +137,13 @@ export const registerBudgetIpc = () => {
     const db = getDatabase()
 
     db.prepare(
-      `INSERT INTO budget_goals(category_id, goal_name, month_key, target_cents, updated_at)
+      `INSERT INTO budget_goals(category_id, goal_name, month_key, target_vnd, updated_at)
        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
        ON CONFLICT(category_id, month_key)
-       DO UPDATE SET target_cents = excluded.target_cents, 
+       DO UPDATE SET target_vnd = excluded.target_vnd, 
        goal_name = excluded.goal_name,
        updated_at = CURRENT_TIMESTAMP`
-    ).run(input.categoryId, input.goalName, input.monthKey, input.targetCents)
+    ).run(input.categoryId, input.goalName, input.monthKey, input.targetVnd)
 
     return { ok: true }
   })
@@ -80,8 +156,8 @@ export const registerBudgetIpc = () => {
     const totals = db
       .prepare(
         `SELECT
-          COALESCE(SUM(CASE WHEN kind = 'income' THEN amount_cents END), 0) AS income,
-          COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_cents END), 0) AS expenses
+          COALESCE(SUM(CASE WHEN kind = 'income' THEN amount_vnd END), 0) AS income,
+          COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_vnd END), 0) AS expenses
          FROM budget_transactions
          WHERE occurred_at >= ?`
       )
@@ -89,14 +165,14 @@ export const registerBudgetIpc = () => {
 
     const goals = db
       .prepare(
-        `SELECT bg.category_id, bg.target_cents, COALESCE(SUM(bt.amount_cents), 0) AS spent_cents
+        `SELECT bg.category_id, bg.target_vnd, COALESCE(SUM(bt.amount_vnd), 0) AS spent_vnd
          FROM budget_goals bg
          LEFT JOIN budget_transactions bt
            ON bt.category_id = bg.category_id
           AND bt.kind = 'expense'
           AND substr(bt.occurred_at, 1, 7) = bg.month_key
          WHERE bg.month_key = ?
-         GROUP BY bg.category_id, bg.target_cents`
+         GROUP BY bg.category_id, bg.target_vnd`
       )
       .all(monthKey)
 
