@@ -16,6 +16,7 @@ export type BklifeApi = {
     createSavingGoal: (payload: unknown) => Promise<{ id: number }>
     updateSavingGoal: (payload: unknown) => Promise<{ id: number }>
     deleteSavingGoal: (id: number) => Promise<{ ok: boolean }>
+    createSavingContribution: (payload: unknown) => Promise<{ id: number }>
     setGoal: (payload: unknown) => Promise<{ ok: boolean }>
   }
   calories: {

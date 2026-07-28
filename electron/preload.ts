@@ -24,7 +24,9 @@ const api = {
     updateSavingGoal: (payload: unknown) =>
       ipcRenderer.invoke(channel.budgetUpdateSavingGoal, payload),
     deleteSavingGoal: (id: number) =>
-      ipcRenderer.invoke(channel.budgetDeleteSavingGoal, { id })
+      ipcRenderer.invoke(channel.budgetDeleteSavingGoal, { id }),
+    createSavingContribution: (payload: unknown) =>
+      ipcRenderer.invoke(channel.budgetCreateSavingContribution, payload)
   },
   calories: {
     summary: () => ipcRenderer.invoke(channel.caloriesSummary),

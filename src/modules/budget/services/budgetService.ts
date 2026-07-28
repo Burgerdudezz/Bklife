@@ -13,18 +13,32 @@ export const budgetService = {
     return (await window.bklife.budget.listSavingGoals()) as SavingGoal[]
   },
   async createSavingGoal(payload: {
-  name: string
-  targetVnd: number
-  targetDate?: string | null
-  priority?: number
-}) {
-  return window.bklife.budget.createSavingGoal({
-    name: payload.name.trim(),
-    targetVnd: Math.round(payload.targetVnd),
-    targetDate: payload.targetDate || null,
-    priority: payload.priority ?? 0
-  })
-},
+    name: string
+    targetVnd: number
+    targetDate?: string | null
+    priority?: number
+  }) {
+    return window.bklife.budget.createSavingGoal({
+      name: payload.name.trim(),
+      targetVnd: Math.round(payload.targetVnd),
+      targetDate: payload.targetDate || null,
+      priority: payload.priority ?? 0
+    })
+  },
+  async createSavingContribution(payload: {
+    goalId: number
+    action: 'contribute' | 'withdraw'
+    amountVnd: number
+    note?: string
+  }) {
+    return window.bklife.budget.createSavingContribution({
+      goalId: payload.goalId,
+      action: payload.action,
+      amountVnd: Math.round(payload.amountVnd),
+      occurredAt: dayjs().toISOString(),
+      note: payload.note?.trim() || null
+    })
+  },
   async createTransaction(payload: {
     categoryId: number
     kind: 'income' | 'expense'

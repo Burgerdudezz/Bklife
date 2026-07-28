@@ -45,6 +45,15 @@ export const savingGoalSchema = z.object({
 export const savingGoalUpdateID = savingGoalSchema.extend({
   id: z.number().int().positive()
 })
+
+export const savingContributionSchema = z.object({
+  goalId: z.number().int().positive(),
+  action: z.enum(['contribute', 'withdraw']),
+  amountVnd: z.number().int().positive(),
+  occurredAt: z.string(),
+  note: z.string().trim().max(500).nullable().optional()
+})
+
 export const calorieEntrySchema = z.object({
   foodName: z.string().min(1),
   consumedAt: z.string(),

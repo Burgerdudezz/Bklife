@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS savings_goals (
 CREATE TABLE IF NOT EXISTS savings_contributions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   goal_id INTEGER NOT NULL,
-  amount_vnd INTEGER NOT NULL CHECK(amount_vnd > 0),
+  amount_vnd INTEGER NOT NULL CHECK(amount_vnd != 0),
   occurred_at TEXT NOT NULL,
   note TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,

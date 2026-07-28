@@ -14,3 +14,27 @@ export type SavingGoal = {
   createdAt: string
   updatedAt: string
 }
+export type MonthlyTransactionSummary = {
+  incomeVnd: number
+  expensesVnd: number
+  netVnd: number
+  transactionCount: number
+}
+export type BudgetProjectionInput = {
+  expectedMonthlyIncomeVnd: number
+  desiredMoneyBufferVnd?: number
+  currentSavingsVnd: number
+  savingsGoalVnd: number
+  currentExpensesVnd: number
+  elapsedDays: number
+  daysInMonth: number
+}
+export type MonthlyBudgetProjection = {
+  averageDailySpendingVnd: number
+  projectedSpendingVnd: number
+  projectedBalanceVnd: number
+  projectedSurplusVnd: number
+  distanceToGoalVnd: number
+  estimatedMonthsToGoal: number | null
+  safeDailyExpenditureVnd: number
+}

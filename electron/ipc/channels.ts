@@ -13,6 +13,7 @@ export const channel = {
   budgetUpdateSavingGoal: 'budget:update-saving-goal',
   budgetDeleteSavingGoal: 'budget:delete-saving-goal',
   budgetListSavingGoals: 'budget:list-saving-goals',
+  budgetCreateSavingContribution: 'budget:create-saving-contribution',
   budgetSetGoal: 'budget:set-goal',
   caloriesSummary: 'calories:summary',
   caloriesListEntries: 'calories:list-entries',

@@ -6,6 +6,7 @@ import {
   budgetTransactionSchema,
   channel,
   idSchema,
+  savingContributionSchema,
   savingGoalSchema,
   savingGoalUpdateID
 } from './contracts'
@@ -124,6 +125,59 @@ ipcMain.handle(channel.budgetListSavingGoals, () => {
      ORDER BY sg.priority DESC, sg.created_at ASC`
   ).all()
 })
+
+  ipcMain.handle(channel.budgetCreateSavingContribution, (_, payload: unknown) => {
+    const input = savingContributionSchema.parse(payload)
+    const db = getDatabase()
+
+    const goal = db
+      .prepare(
+        `SELECT
+           sg.id,
+           COALESCE(SUM(sc.amount_vnd), 0) AS currentVnd
+         FROM savings_goals sg
+         LEFT JOIN savings_contributions sc ON sc.goal_id = sg.id
+         WHERE sg.id = ?
+         GROUP BY sg.id`
+      )
+      .get(input.goalId) as { id: number; currentVnd: number } | undefined
+
+    if (!goal) {
+      throw new Error('Savings goal not found')
+    }
+
+    if (input.action === 'withdraw' && input.amountVnd > goal.currentVnd) {
+      throw new Error('Withdrawal cannot exceed the amount saved in this goal')
+    }
+
+    if (input.action === 'contribute') {
+      const balance = db
+        .prepare(
+          `SELECT
+             COALESCE(SUM(CASE WHEN kind = 'income' THEN amount_vnd ELSE -amount_vnd END), 0)
+               AS netVnd
+           FROM budget_transactions`
+        )
+        .get() as { netVnd: number }
+      const allocated = db
+        .prepare('SELECT COALESCE(SUM(amount_vnd), 0) AS allocatedVnd FROM savings_contributions')
+        .get() as { allocatedVnd: number }
+
+      if (input.amountVnd > balance.netVnd - allocated.allocatedVnd) {
+        throw new Error('Contribution cannot exceed the available balance')
+      }
+    }
+
+    const signedAmount = input.action === 'withdraw' ? -input.amountVnd : input.amountVnd
+    const result = db
+      .prepare(
+        `INSERT INTO savings_contributions(goal_id, amount_vnd, occurred_at, note)
+         VALUES (?, ?, ?, ?)`
+      )
+      .run(input.goalId, signedAmount, input.occurredAt, input.note ?? null)
+
+    return { id: Number(result.lastInsertRowid) }
+  })
 
   ipcMain.handle(channel.budgetDeleteTransaction, (_, payload: unknown) => {
     const { id } = idSchema.parse(payload)
